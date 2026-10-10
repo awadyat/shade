@@ -1,0 +1,70 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
+  .btn {
+    position: absolute; inset: 6px; border-radius: 50%;
+    display: grid; place-items: center; cursor: pointer;
+    background: #1a2030; border: 2px solid #3a4560;
+    box-shadow: 0 4px 14px rgba(0,0,0,.45);
+    transition: background .15s, border-color .15s, transform .1s;
+  }
+  .btn:hover { transform: scale(1.05); }
+  .btn:active { transform: scale(.96); }
+  .btn.on { background: #9aa6ff; border-color: #c7ceff; }
+  .btn.black { background: #e2b36a; border-color: #f3d6a6; }
+  svg { width: 26px; height: 26px; }
+  .tip {
+    position: absolute; left: 0; right: 0; bottom: -2px; text-align: center;
+    font: 700 8px "Segoe UI", system-ui, sans-serif; letter-spacing: .06em; color: #0b0e14; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="btn" id="b" title="Click: privacy on/off · Right-click: controls · Drag: move">
+  <svg id="ic" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg>
+</div>
+<script>
+const { ipcRenderer } = require('electron');
+const b = document.getElementById('b'), ic = document.getElementById('ic');
+// eye-off = privacy on (hidden), eye = privacy off (visible)
+const EYE_OFF = '<path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7-.4 1-1.3 2.5-2.7 3.9M6.2 6.3C4.2 7.7 2.7 9.8 2 12c1 2.5 5 7 10 7 1.7 0 3.2-.5 4.6-1.3"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>';
+const EYE = '<path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12z"/><circle cx="12" cy="12" r="3"/>';
+
+ipcRenderer.on('state', (_e, s) => {
+  b.className = 'btn' + (s.blackout ? ' black' : s.enabled ? ' on' : '');
+  ic.innerHTML = s.enabled ? EYE_OFF : EYE;
+  ic.setAttribute('stroke', s.enabled ? '#0b0e14' : '#c9d1e3');
+  b.title = (s.blackout ? 'Blackout on · click to return' : s.enabled ? 'Privacy ON · click to turn off' : 'Privacy OFF · click to turn on')
+    + '\nRight-click: controls · Drag: move';
+});
+
+// click = toggle, drag = move, right-click = open controls.
+// Plain mouse events on the whole window: they work on every Windows setup.
+let down = null, moved = false;
+window.addEventListener('mousedown', e => {
+  if (e.button !== 0) return;
+  down = { x: e.screenX, y: e.screenY }; moved = false;
+  ipcRenderer.send('floatDrag', { phase: 'start', sx: e.screenX, sy: e.screenY });
+});
+window.addEventListener('mousemove', e => {
+  if (!down) return;
+  if (!(e.buttons & 1)) { finish(false); return; }    // button released outside the window
+  if (!moved && Math.hypot(e.screenX - down.x, e.screenY - down.y) > 6) moved = true;
+  if (moved) ipcRenderer.send('floatDrag', { phase: 'move', sx: e.screenX, sy: e.screenY });
+});
+window.addEventListener('mouseup', e => { if (e.button === 0) finish(true); });
+window.addEventListener('blur', () => { if (down) finish(false); });
+function finish(clicked) {
+  if (!down) return;
+  ipcRenderer.send('floatDrag', { phase: 'end' });
+  if (clicked && !moved) { ipcRenderer.send('floatLog', 'click'); ipcRenderer.send('action', { type: 'floatClick' }); }
+  else if (moved) ipcRenderer.send('floatLog', 'moved');
+  down = null; moved = false;
+}
+window.addEventListener('contextmenu', e => { e.preventDefault(); ipcRenderer.send('floatLog', 'right-click'); ipcRenderer.send('action', { type: 'openPanel' }); });
+</script>
+</body>
+</html>

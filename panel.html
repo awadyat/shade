@@ -1,0 +1,216 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Shade</title>
+<style>
+/* Control panel: one big privacy switch on top, then settings in quiet rows. */
+:root {
+  --bg: #0f131c; --surface: #161b27; --line: #252d3f; --ink: #e4e8f5; --muted: #8590ab;
+  --accent: #9aa6ff; --on-ink: #0b0e14; --warn: #e2b36a; --danger: #ef8a8a;
+  --f: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --f-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.4 var(--f); user-select: none; display: flex; flex-direction: column; border: 1px solid var(--line); }
+
+.titlebar { -webkit-app-region: drag; display: flex; align-items: center; gap: 10px; padding: 12px 10px 12px 18px; }
+.titlebar h1 { font: 700 15px var(--f-display); letter-spacing: .04em; margin: 0; flex: 1; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); }
+.titlebar button { -webkit-app-region: no-drag; background: none; border: 0; color: var(--muted); width: 32px; height: 28px; border-radius: 6px; cursor: pointer; font-size: 16px; line-height: 1; }
+.titlebar button:hover { background: var(--surface); color: var(--ink); }
+
+main[hidden] { display: none; }
+main { flex: 1; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; padding: 4px 18px 18px; display: flex; flex-direction: column; gap: 14px; }
+
+/* big switch */
+.power {
+  width: 100%; border: 0; cursor: pointer; border-radius: 16px; padding: 18px;
+  display: flex; align-items: center; gap: 16px; text-align: left;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+  transition: background .15s;
+}
+.power .knob { flex: none; width: 58px; height: 32px; border-radius: 16px; background: #2b3448; position: relative; transition: background .15s; }
+.power .knob::after { content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #c9d1e3; transition: left .15s; }
+.power .big { font: 700 20px var(--f-display); display: block; }
+.power .small { color: var(--muted); font-size: 12.5px; }
+.power.on { background: var(--accent); color: var(--on-ink); border-color: var(--accent); }
+.power.on .knob { background: var(--on-ink); }
+.power.on .knob::after { left: 30px; background: var(--accent); }
+.power.on .small { color: color-mix(in srgb, var(--on-ink) 70%, var(--accent)); }
+
+.black {
+  width: 100%; cursor: pointer; border-radius: 12px; padding: 12px 14px;
+  background: transparent; color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--line));
+  font: 600 14px var(--f); display: flex; justify-content: space-between; align-items: center;
+}
+.black.active { background: var(--warn); color: var(--on-ink); }
+.black kbd, .hint kbd { font: 600 11px var(--f); border: 1px solid currentColor; border-radius: 4px; padding: 1px 5px; opacity: .8; }
+
+section { display: flex; flex-direction: column; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+.label { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 4px; }
+.seg button { border: 0; border-radius: 7px; padding: 9px 8px; background: transparent; color: var(--muted); font: 600 13px var(--f); cursor: pointer; display: flex; gap: 8px; align-items: center; justify-content: center; }
+.seg button.sel { background: #2b3448; color: var(--ink); }
+.seg svg { width: 16px; height: 16px; }
+
+.row { display: flex; align-items: center; gap: 12px; }
+.row[hidden] { display: none; }
+.hint[hidden] { display: none; }
+.row > span:first-child { width: 78px; color: var(--ink); }
+.row input[type=range] { flex: 1; accent-color: var(--accent); }
+.row output { width: 40px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12.5px; }
+
+select { flex: 1; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: 14px var(--f); }
+.check { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.check input { width: 17px; height: 17px; accent-color: var(--accent); }
+.hint { color: var(--muted); font-size: 12px; }
+.warn { color: var(--warn); font-size: 12px; }
+
+.welcome { flex: 1; overflow-y: auto; padding: 4px 22px 22px; display: flex; flex-direction: column; gap: 14px; }
+.welcome[hidden] { display: none; }
+.welcome h2 { font: 700 24px var(--f-display); margin: 6px 0 0; text-wrap: balance; }
+.welcome .lead { color: var(--muted); margin: 0; }
+.welcome ol { margin: 0; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: 12px; }
+.welcome li { counter-increment: s; position: relative; padding: 12px 14px 12px 50px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.welcome li::before { content: counter(s); position: absolute; left: 14px; top: 12px; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--on-ink); font: 700 13px/24px var(--f); text-align: center; }
+.welcome kbd { font: 600 12px var(--f); border: 1px solid var(--muted); border-radius: 4px; padding: 0 5px; }
+.go { width: 100%; border: 0; border-radius: 12px; padding: 14px; background: var(--accent); color: var(--on-ink); font: 700 15px var(--f); cursor: pointer; }
+.quit { margin-top: 4px; width: 100%; background: transparent; color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--line)); border-radius: 10px; padding: 10px; font: 600 13px var(--f); cursor: pointer; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div class="titlebar">
+  <span class="dot" id="dot"></span>
+  <h1>Shade</h1>
+  <button id="help" title="How to use Shade">?</button>
+  <button id="min" title="Minimize">–</button>
+  <button id="close" title="Close window (Shade keeps running)">✕</button>
+</div>
+
+<div class="welcome" id="welcome" hidden>
+  <h2>Welcome to Shade</h2>
+  <p class="lead">Shade keeps your screen private from people beside you. Only the area around your mouse stays clear.</p>
+  <ol>
+    <li><b>Click the round button</b> at the corner of your screen to turn privacy on or off. Drag it to move it. Right-click it to open this panel.</li>
+    <li><b>Or press <kbd id="wKey">Alt+Q</kbd></b> on your keyboard to turn it on or off.</li>
+    <li><b>Choose Dark or Blur</b> and the size of the clear area in this panel. Shade remembers your choices.</li>
+  </ol>
+  <label class="check"><input type="checkbox" id="wLogin" checked> Start Shade when I turn on my laptop</label>
+  <button class="go" id="wDone" type="button">Start using Shade</button>
+  <p class="hint">In video calls and screen recordings, others see your normal screen.</p>
+</div>
+
+<main>
+  <button class="power" id="power" type="button">
+    <span class="knob"></span>
+    <span><span class="big" id="powerText">Privacy ON</span><span class="small" id="powerSub">Click to turn off · or press Alt+Q</span></span>
+  </button>
+
+  <button class="black" id="black" type="button"><span id="blackText">Blackout: hide everything</span><kbd id="blackKey">Ctrl+Alt+Shift+B</kbd></button>
+
+  <section>
+    <span class="label">Clear area</span>
+    <div class="seg">
+      <button type="button" id="mSpot"><svg viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="5"/></svg>Circle</button>
+      <button type="button" id="mBand"><svg viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="5.5" width="14" height="5" rx="1.5"/></svg>Reading strip</button>
+    </div>
+    <label class="row"><span>Size</span><input type="range" id="size" min="1" max="10" step="1"><output id="sizeOut"></output></label>
+  </section>
+
+  <section>
+    <span class="label">Look</span>
+    <div class="seg">
+      <button type="button" id="sDark"><svg viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="2" width="12" height="12" rx="3"/></svg>Dark</button>
+      <button type="button" id="sBlur"><svg viewBox="0 0 16 16" fill="currentColor" opacity=".9"><circle cx="8" cy="8" r="6" opacity=".35"/><circle cx="8" cy="8" r="4" opacity=".6"/><circle cx="8" cy="8" r="2"/></svg>Blur</button>
+    </div>
+    <label class="row" id="blurRow"><span>Blur</span><input type="range" id="blur" min="2" max="40" step="1"><output id="blurOut"></output></label>
+    <label class="row"><span>Darkness</span><input type="range" id="dark" min="0" max="98" step="1"><output id="darkOut"></output></label>
+    <span class="hint" id="blurHint">Blur shows your screen blurred instead of dark. It uses a little more battery.</span>
+  </section>
+
+  <section>
+    <span class="label">Shortcut</span>
+    <label class="row"><span>On / off</span><select id="key"></select></label>
+    <span class="warn" id="keyWarn" hidden></span>
+    <span class="hint">Circle/strip <kbd id="kMode"></kbd> · Size <kbd id="kSize"></kbd></span>
+  </section>
+
+  <section>
+    <label class="check"><input type="checkbox" id="float"> Show the round on/off button</label>
+    <label class="check"><input type="checkbox" id="login"> Start Shade when I turn on my laptop</label>
+    <span class="hint">Closing this window keeps Shade running. Open it again from the round button (right-click) or the tray icon.</span>
+    <button class="quit" id="quit" type="button">Quit Shade</button>
+  </section>
+</main>
+
+<script>
+const { ipcRenderer } = require('electron');
+const $ = id => document.getElementById(id);
+const act = (type, value) => ipcRenderer.send('action', { type, value });
+let s = null;
+
+let welcomeShown = false;
+function showWelcome(on) {
+  $('welcome').hidden = !on;
+  document.querySelector('main').hidden = on;
+}
+ipcRenderer.on('state', (_e, st) => {
+  s = st;
+  $('wKey').textContent = s.toggleKey;
+  if (s.firstRun && !welcomeShown) { welcomeShown = true; showWelcome(true); }
+  $('power').classList.toggle('on', s.enabled);
+  $('powerText').textContent = s.enabled ? 'Privacy ON' : 'Privacy OFF';
+  $('powerSub').textContent = `Click to turn ${s.enabled ? 'off' : 'on'} · or press ${s.toggleKey}`;
+  $('dot').style.background = s.enabled ? 'var(--accent)' : 'var(--muted)';
+  $('black').classList.toggle('active', s.blackout);
+  $('blackText').textContent = s.blackout ? 'Blackout is on: click to return' : 'Blackout: hide everything';
+  $('blackKey').textContent = s.keys.black;
+  $('mSpot').classList.toggle('sel', s.mode === 'spot');
+  $('mBand').classList.toggle('sel', s.mode === 'band');
+  if (document.activeElement !== $('size')) $('size').value = s.size;
+  if (document.activeElement !== $('dark')) $('dark').value = Math.round(s.dark * 100);
+  $('sizeOut').textContent = s.size + '/10';
+  $('sDark').classList.toggle('sel', s.style !== 'blur');
+  $('sBlur').classList.toggle('sel', s.style === 'blur');
+  $('blurRow').hidden = s.style !== 'blur';
+  $('blurHint').hidden = s.style !== 'blur';
+  $('dark').min = s.style === 'blur' ? 0 : 30;
+  $('dark').max = s.style === 'blur' ? 90 : 98;
+  if (document.activeElement !== $('blur')) $('blur').value = s.blur;
+  $('blurOut').textContent = s.blur + 'px';
+  $('darkOut').textContent = Math.round(s.dark * 100) + '%';
+  const sel = $('key');
+  if (!sel.options.length) s.toggleChoices.forEach(k => sel.add(new Option(k, k)));
+  sel.value = s.toggleKey;
+  $('keyWarn').hidden = s.keyOk.toggle !== false;
+  $('keyWarn').textContent = `${s.toggleKey} is used by another app. Pick a different key.`;
+  $('kMode').textContent = s.keys.mode;
+  $('kSize').textContent = s.keys.up + ' ' + s.keys.down.replace(/.*\+/, '');
+  $('float').checked = s.showFloat;
+  $('login').checked = s.login;
+});
+
+$('power').onclick = () => act('toggle');
+$('black').onclick = () => act('blackout', !(s && s.blackout));
+$('mSpot').onclick = () => act('mode', 'spot');
+$('mBand').onclick = () => act('mode', 'band');
+$('sDark').onclick = () => act('style', 'dark');
+$('sBlur').onclick = () => act('style', 'blur');
+$('blur').oninput = e => act('blur', e.target.value);
+$('size').oninput = e => act('size', e.target.value);
+$('dark').oninput = e => act('dark', e.target.value / 100);
+$('key').onchange = e => act('key', e.target.value);
+$('float').onchange = e => act('showFloat', e.target.checked);
+$('login').onchange = e => act('login', e.target.checked);
+$('quit').onclick = () => act('quit');
+$('help').onclick = () => { $('wLogin').checked = !!(s && s.login); showWelcome(true); };
+$('wDone').onclick = () => { act('login', $('wLogin').checked); act('welcomeDone'); showWelcome(false); };
+$('close').onclick = () => act('hidePanel');
+$('min').onclick = () => act('minPanel');
+</script>
+</body>
+</html>

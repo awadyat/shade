@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shade — Screen Privacy</title>
+<meta name="description" content="Shade keeps your laptop screen private in cafés, trains and open offices. Only the area around your mouse stays clear. Free for Windows.">
+<meta property="og:title" content="Shade — free screen privacy for Windows">
+<meta property="og:description" content="Only the area around your mouse stays clear. Everyone beside you sees a dark or blurred screen.">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: one column. Hero with a live demo screen (the product shown working), then download, features, FAQ.
+   Single dark look on purpose: it's the app's own world, smoked glass with a periwinkle light. */
+:root {
+  color-scheme: dark;
+  --bg: #0b0e14;
+  --surface: #121722;
+  --raise: #182030;
+  --line: #232c3e;
+  --ink: #e4e8f5;
+  --muted: #8a94ad;
+  --accent: #9aa6ff;
+  --on-accent: #0b0e14;
+  --warm: #e2b36a;
+  --f-display: "Unbounded", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 var(--f-body); -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); }
+.wrap { max-width: 1080px; margin-inline: auto; padding-inline: 20px; }
+
+/* top bar */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 18px; }
+.logo { display: flex; align-items: center; gap: 10px; font: 700 18px var(--f-display); letter-spacing: .02em; color: var(--ink); text-decoration: none; }
+.logo i { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent); }
+.top nav { display: flex; gap: 20px; font-size: 15px; }
+.top nav a { color: var(--muted); text-decoration: none; }
+.top nav a:hover { color: var(--ink); }
+
+/* hero */
+.hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 48px; align-items: center; padding-block: 40px 72px; }
+.eyebrow { font: 500 12px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+h1 { font: 700 clamp(34px, 5vw, 54px)/1.08 var(--f-display); letter-spacing: -.01em; margin: 14px 0 18px; text-wrap: balance; }
+.lead { color: var(--muted); font-size: 19px; max-width: 34ch; margin: 0 0 28px; }
+.cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 10px; text-decoration: none;
+  background: var(--accent); color: var(--on-accent); font: 700 16px var(--f-body);
+  padding: 15px 22px; border-radius: 12px; border: 0;
+}
+.btn:hover { background: color-mix(in srgb, var(--accent) 88%, white); }
+.btn svg { width: 20px; height: 20px; }
+.meta { font: 500 12.5px var(--f-mono); color: var(--muted); }
+
+/* demo screen */
+.demo { position: relative; }
+.screen {
+  position: relative; aspect-ratio: 16 / 10; width: 100%; max-width: 100%;
+  border-radius: 14px; overflow: hidden; border: 1px solid var(--line);
+  background: #f3f4f7; cursor: none; touch-action: none; user-select: none;
+  box-shadow: 0 30px 80px -30px rgba(0,0,0,.8);
+}
+.app { position: absolute; inset: 0; display: grid; grid-template-columns: 30% 1fr; color: #1d2230; font: 13px/1.45 "Segoe UI", system-ui, sans-serif; }
+.app aside { background: #e7e9ef; padding: 12px 10px; display: flex; flex-direction: column; gap: 8px; }
+.chat { display: flex; gap: 8px; align-items: center; padding: 6px; border-radius: 8px; }
+.chat.on { background: #d6dbf5; }
+.av { width: 26px; height: 26px; border-radius: 50%; flex: none; }
+.chat b { display: block; font-size: 12px; }
+.chat span { font-size: 11px; color: #5b6275; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; max-width: 13ch; }
+.app section { padding: 14px 16px; display: flex; flex-direction: column; gap: 9px; }
+.msg { max-width: 78%; padding: 8px 11px; border-radius: 12px; background: #fff; box-shadow: 0 1px 0 rgba(0,0,0,.06); }
+.msg.me { align-self: flex-end; background: #d9f2d0; }
+.msg small { display: block; color: #7a8193; font-size: 10px; margin-top: 2px; }
+.shade { position: absolute; inset: 0; pointer-events: none; }
+.shade.dark { background: rgba(8,10,16,.9); }
+.shade.blur { backdrop-filter: blur(9px) brightness(.62); -webkit-backdrop-filter: blur(9px) brightness(.62); background: rgba(8,10,16,.25); }
+.shade { -webkit-mask-image: radial-gradient(circle var(--r, 90px) at var(--x, 72%) var(--y, 46%), transparent 55%, #000 100%);
+         mask-image: radial-gradient(circle var(--r, 90px) at var(--x, 72%) var(--y, 46%), transparent 55%, #000 100%); }
+.fab { position: absolute; right: 12px; bottom: 12px; width: 38px; height: 38px; border-radius: 50%; background: var(--accent); border: 2px solid #c7ceff; display: grid; place-items: center; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
+.fab svg { width: 18px; height: 18px; }
+.fab.off { background: #1a2030; border-color: #3a4560; }
+.demo-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.demo-bar p { margin: 0; font-size: 14px; color: var(--muted); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--surface); }
+.seg button { border: 0; background: transparent; color: var(--muted); font: 500 12px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--raise); color: var(--ink); }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* sections */
+.band { border-top: 1px solid var(--line); padding-block: 64px; }
+h2 { font: 700 clamp(24px, 3vw, 32px)/1.2 var(--f-display); margin: 0 0 8px; text-wrap: balance; }
+.sub { color: var(--muted); margin: 0 0 32px; max-width: 60ch; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; min-width: 0; }
+.card h3 { font: 700 17px var(--f-body); margin: 10px 0 6px; }
+.card p { margin: 0; color: var(--muted); font-size: 15.5px; }
+.ic { width: 34px; height: 34px; border-radius: 9px; background: var(--raise); display: grid; place-items: center; color: var(--accent); }
+.ic svg { width: 18px; height: 18px; }
+.mono { font: 500 14px var(--f-mono); }
+kbd { font: 500 13px var(--f-mono); border: 1px solid var(--line); background: var(--raise); border-radius: 6px; padding: 1px 6px; color: var(--ink); }
+
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; counter-reset: s; }
+.step { counter-increment: s; padding: 20px; border-radius: 14px; border: 1px solid var(--line); min-width: 0; }
+.step::before { content: counter(s); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font: 700 14px var(--f-display); margin-bottom: 12px; }
+.step p { margin: 6px 0 0; color: var(--muted); font-size: 15.5px; }
+.note { margin-top: 18px; padding: 14px 16px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--warm) 40%, var(--line)); color: var(--ink); font-size: 15px; }
+.note b { color: var(--warm); }
+
+.faq { display: grid; gap: 10px; max-width: 760px; }
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; }
+summary { cursor: pointer; font-weight: 700; }
+details p { color: var(--muted); margin: 10px 0 2px; }
+
+footer { border-top: 1px solid var(--line); padding-block: 28px 40px; color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+
+@media (max-width: 860px) {
+  .hero { grid-template-columns: 1fr; gap: 36px; padding-top: 16px; }
+  .grid, .steps { grid-template-columns: 1fr; }
+  .top nav { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <a class="logo" href="#"><i></i>Shade</a>
+    <nav><a href="#features">Features</a><a href="#install">Install</a><a href="#faq">Questions</a><a id="ghLink" href="#">Source code</a></nav>
+  </header>
+
+  <div class="hero">
+    <div>
+      <span class="eyebrow">Free · Windows 10 &amp; 11</span>
+      <h1>Your screen, only for you.</h1>
+      <p class="lead">Shade darkens or blurs your whole screen except the spot around your mouse. Work normally in cafés, trains and open offices while the person next to you sees nothing useful.</p>
+      <div class="cta">
+        <a class="btn dl" href="#">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
+          Download for Windows
+        </a>
+        <span class="meta" id="dlMeta">Free · v1.3.0 · 81 MB</span>
+      </div>
+    </div>
+
+    <div class="demo">
+      <div class="screen" id="screen" aria-label="Live demo: move your mouse or finger over the screen">
+        <div class="app" aria-hidden="true">
+          <aside>
+            <div class="chat on"><span class="av" style="background:#8fa3ff"></span><div><b>Omar · Finance</b><span>Sending the Q4 numbers</span></div></div>
+            <div class="chat"><span class="av" style="background:#f2a07b"></span><div><b>Bank</b><span>Your OTP is 482 913</span></div></div>
+            <div class="chat"><span class="av" style="background:#7bd3a8"></span><div><b>Sara</b><span>Did you sign it?</span></div></div>
+            <div class="chat"><span class="av" style="background:#d9a7f0"></span><div><b>Landlord</b><span>Rent reminder</span></div></div>
+          </aside>
+          <section>
+            <div class="msg">Here are the Q4 numbers before the board call. Please don't forward.<small>10:41</small></div>
+            <div class="msg">Revenue 1.84M AED, margin 22%. Salaries go up 8% in January.<small>10:42</small></div>
+            <div class="msg me">Got it. Keeping it between us until Thursday.<small>10:44</small></div>
+            <div class="msg">Login for the new portal: omar.f / Winter#2026<small>10:45</small></div>
+            <div class="msg me">Thanks, changing the password now.<small>10:46</small></div>
+          </section>
+        </div>
+        <div class="shade blur" id="shade"></div>
+        <button class="fab" id="fab" type="button" aria-label="Turn privacy off" title="Click: privacy on/off">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#0b0e14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7-.4 1-1.3 2.5-2.7 3.9M6.2 6.3C4.2 7.7 2.7 9.8 2 12c1 2.5 5 7 10 7 1.7 0 3.2-.5 4.6-1.3"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+        </button>
+      </div>
+      <div class="demo-bar">
+        <p>Try it: move your mouse or finger over the screen.</p>
+        <div class="seg" role="group" aria-label="Look">
+          <button type="button" id="lookBlur" aria-pressed="true">Blur</button>
+          <button type="button" id="lookDark" aria-pressed="false">Dark</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="band" id="features">
+  <div class="wrap">
+    <h2>Private without getting in your way</h2>
+    <p class="sub">Clicks and typing go straight through to your apps. You keep working exactly as before.</p>
+    <div class="grid">
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></div><h3>One-click on and off</h3><p>A small round button sits in the corner of your screen. Click it, or press <kbd>Alt+Q</kbd>.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9" opacity=".3"/><circle cx="12" cy="12" r="6" opacity=".55"/><circle cx="12" cy="12" r="3"/></svg></div><h3>Dark or blur</h3><p>Darken everything around your mouse, or blur it so the screen looks normal from a distance but can't be read.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="9.5" width="18" height="5" rx="1.5"/></svg></div><h3>Circle or reading strip</h3><p>A clear circle that follows your mouse, or a clear line for reading long documents and messages.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="12" height="9" rx="1.5"/><rect x="15" y="8" width="7" height="9" rx="1.5"/></svg></div><h3>Every monitor</h3><p>Works across your laptop and external screens, even when they use different zoom levels.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg></div><h3>Invisible in calls</h3><p>When you share your screen or record it, others see your normal screen without the dark layer.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div><h3>Nothing leaves your laptop</h3><p>No account, no tracking, no internet needed. Shade only saves your settings on your own computer.</p></div>
+    </div>
+  </div>
+</div>
+
+<div class="band" id="install">
+  <div class="wrap">
+    <h2>Install in under a minute</h2>
+    <p class="sub">No admin password needed.</p>
+    <div class="steps">
+      <div class="step"><b>Download</b><p>Click <a class="dl" href="#">Download for Windows</a> and open <span class="mono">Shade-Setup.exe</span>.</p></div>
+      <div class="step"><b>Install</b><p>Shade installs itself in a few seconds and adds a Shade icon to your Desktop and Start menu.</p></div>
+      <div class="step"><b>Use it</b><p>A short guide opens on first start. Click the round button or press <kbd>Alt+Q</kbd> any time.</p></div>
+    </div>
+    <p class="note"><b>Seeing "Windows protected your PC"?</b> Click <b>More info</b>, then <b>Run anyway</b>. Windows shows this for free apps that aren't signed with a paid certificate. Shade's full source code is public, so anyone can check what it does.</p>
+  </div>
+</div>
+
+<div class="band" id="faq">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <div class="faq">
+      <details><summary>Is it really free?</summary><p>Yes. No trial, no ads, no account. Shade is free and open source.</p></details>
+      <details><summary>Does it work on Mac or phones?</summary><p>Windows only for now. A Mac version is possible later. iPhones don't allow apps to cover other apps, and Android allows it only with limits.</p></details>
+      <details><summary>Can the person behind me still see?</summary><p>They can see the clear area around your mouse. Shade stops people beside you and quick glances. For full protection in crowded places, combine it with a physical privacy filter.</p></details>
+      <details><summary>Does blur slow down my laptop?</summary><p>Blur uses a little more battery than Dark, because it keeps a blurred picture of your screen. The picture stays on your laptop and is never saved.</p></details>
+      <details><summary>How do I remove it?</summary><p>Windows Settings → Apps → Installed apps → Shade → Uninstall.</p></details>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <footer>
+    <span>Shade · free screen privacy for Windows</span>
+    <a id="ghLink2" href="#">Source code on GitHub</a>
+  </footer>
+</div>
+
+<script>
+// Where the download lives (filled in when the project is published)
+const GITHUB = 'awadyat/shade';
+const DL = `https://github.com/${GITHUB}/releases/latest/download/Shade-Setup.exe`;
+document.querySelectorAll('.dl').forEach(a => a.href = DL);
+['ghLink', 'ghLink2'].forEach(id => document.getElementById(id).href = `https://github.com/${GITHUB}`);
+
+// Live demo
+const screenEl = document.getElementById('screen'), shade = document.getElementById('shade'), fab = document.getElementById('fab');
+let on = true;
+function place(e) {
+  const r = screenEl.getBoundingClientRect();
+  const p = e.touches ? e.touches[0] : e;
+  shade.style.setProperty('--x', (p.clientX - r.left) + 'px');
+  shade.style.setProperty('--y', (p.clientY - r.top) + 'px');
+  shade.style.setProperty('--r', Math.max(70, r.width * 0.16) + 'px');
+}
+screenEl.addEventListener('pointermove', place);
+screenEl.addEventListener('pointerdown', place);
+screenEl.addEventListener('touchmove', e => { place(e); }, { passive: true });
+fab.addEventListener('click', e => {
+  e.stopPropagation();
+  on = !on;
+  shade.hidden = !on;
+  fab.classList.toggle('off', !on);
+  fab.setAttribute('aria-label', on ? 'Turn privacy off' : 'Turn privacy on');
+  fab.querySelector('svg').setAttribute('stroke', on ? '#0b0e14' : '#c9d1e3');
+});
+function look(l) {
+  shade.className = 'shade ' + l;
+  document.getElementById('lookBlur').setAttribute('aria-pressed', l === 'blur');
+  document.getElementById('lookDark').setAttribute('aria-pressed', l === 'dark');
+}
+document.getElementById('lookBlur').onclick = () => look('blur');
+document.getElementById('lookDark').onclick = () => look('dark');
+// gentle idle motion until the visitor moves, so the demo explains itself
+let idle = true, t0 = performance.now();
+screenEl.addEventListener('pointerenter', () => idle = false, { once: true });
+screenEl.addEventListener('touchstart', () => idle = false, { once: true, passive: true });
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+(function drift(t) {
+  if (!idle || reduce) return;
+  const r = screenEl.getBoundingClientRect();
+  const k = (t - t0) / 2600;
+  shade.style.setProperty('--x', (r.width * (0.62 + 0.18 * Math.cos(k))) + 'px');
+  shade.style.setProperty('--y', (r.height * (0.45 + 0.2 * Math.sin(k * 1.3))) + 'px');
+  shade.style.setProperty('--r', Math.max(70, r.width * 0.16) + 'px');
+  requestAnimationFrame(drift);
+})(t0);
+</script>
+</body>
+</html>

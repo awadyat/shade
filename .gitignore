@@ -1,0 +1,4 @@
+node_modules/
+dist/
+*.log
+shade-log.txt

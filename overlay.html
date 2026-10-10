@@ -1,0 +1,163 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; cursor: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const { ipcRenderer } = require('electron');
+const c = document.getElementById('c');
+const g = c.getContext('2d');
+let cfg = { enabled: true, mode: 'spot', size: 5, dark: 0.9, blackout: false, style: 'dark', blur: 14 };
+let cur = null;
+let dpr = 1;
+
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  c.width = Math.round(innerWidth * dpr);
+  c.height = Math.round(innerHeight * dpr);
+  draw();
+}
+
+function draw() {
+  const W = c.width, H = c.height;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = 'source-over';
+  g.clearRect(0, 0, W, H);
+  g.scale(dpr, dpr);
+  if (cfg.enabled !== false) {
+    if (cfg.blackout) {
+      g.fillStyle = 'rgb(6,8,12)';
+      g.fillRect(0, 0, innerWidth, innerHeight);
+    } else if (cfg.style === 'blur') {
+      const ready = video && video.readyState >= 2;
+      if (ready) drawBlurred();
+      // tint on top of the blur; stay dark while the blur is starting
+      g.globalCompositeOperation = 'source-over';
+      g.fillStyle = `rgba(8,10,16,${ready ? cfg.dark : 0.92})`;
+      g.fillRect(0, 0, innerWidth, innerHeight);
+      if (cur) cutHole();
+    } else {
+      // smoky blue-black, not pure black: easier on the eyes for long sessions
+      g.fillStyle = `rgba(8,10,16,${cfg.dark})`;
+      g.fillRect(0, 0, innerWidth, innerHeight);
+      if (cur) cutHole();
+    }
+  }
+  drawBanner();
+}
+
+function drawBanner() {
+  if (!banner || Date.now() > banner.until) return;
+  g.globalCompositeOperation = 'source-over';
+  g.font = '600 15px "Segoe UI", system-ui, sans-serif';
+  const tw = g.measureText(banner.text).width;
+  const w = tw + 40, h = 40, x = (innerWidth - w) / 2, y = 28;
+  g.fillStyle = 'rgba(18,23,34,0.96)';
+  g.strokeStyle = 'rgba(154,166,255,0.9)';
+  g.lineWidth = 1.5;
+  g.beginPath(); g.roundRect(x, y, w, h, 20); g.fill(); g.stroke();
+  g.fillStyle = '#e4e8f5';
+  g.textBaseline = 'middle';
+  g.fillText(banner.text, x + 20, y + h / 2 + 1);
+}
+
+function cutHole() {
+  g.globalCompositeOperation = 'destination-out';
+  const { x, y } = cur;
+  if (cfg.mode === 'spot') {
+    const r = 70 + cfg.size * 28;            // 98px … 350px
+    const grad = g.createRadialGradient(x, y, r * 0.55, x, y, r);
+    grad.addColorStop(0, 'rgba(0,0,0,1)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  } else {
+    const h = 24 + cfg.size * 14;            // half-height of the band
+    const grad = g.createLinearGradient(0, y - h * 1.6, 0, y + h * 1.6);
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(0.3, 'rgba(0,0,0,1)');
+    grad.addColorStop(0.7, 'rgba(0,0,0,1)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, y - h * 1.6, innerWidth, h * 3.2);
+  }
+}
+
+// ---------- blur: a live, blurred picture of the screen underneath ----------
+// The dark layer itself is excluded from screen capture, so this only sees your apps.
+// Captured at low resolution (it's blurred anyway) and never saved or sent anywhere.
+let video = null, stream = null, starting = false;
+const small = document.createElement('canvas'), sg = small.getContext('2d');
+function wantBlur() { return cfg.enabled !== false && cfg.style === 'blur' && !cfg.blackout; }
+async function startBlur() {
+  if (stream || starting) return;
+  starting = true;
+  try {
+    const id = await ipcRenderer.invoke('sourceId');
+    if (!id) throw new Error('no screen source found');
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: {
+      chromeMediaSource: 'desktop', chromeMediaSourceId: id, maxWidth: 1280, maxHeight: 1280, maxFrameRate: 24 } } });
+    video = document.createElement('video');
+    video.muted = true; video.srcObject = stream;
+    await video.play();
+    const loop = () => { if (!video) return; schedule(); video.requestVideoFrameCallback(loop); };
+    video.requestVideoFrameCallback(loop);
+    ipcRenderer.send('blurStarted');
+  } catch (e) {
+    stopBlur();
+    ipcRenderer.send('blurFailed', String((e && e.message) || e));
+  }
+  starting = false;
+  if (!wantBlur()) stopBlur();
+}
+function stopBlur() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null;
+  if (video) video.srcObject = null;
+  video = null;
+}
+function drawBlurred() {
+  const sw = Math.max(64, Math.round(innerWidth / 4)), sh = Math.max(36, Math.round(innerHeight / 4));
+  if (small.width !== sw || small.height !== sh) { small.width = sw; small.height = sh; }
+  const b = Math.max(0.5, cfg.blur / 4);
+  const m = b * 3;                       // draw a little oversized so the edges don't fade
+  sg.filter = `blur(${b}px)`;
+  sg.drawImage(video, -m, -m, sw + 2 * m, sh + 2 * m);
+  g.globalCompositeOperation = 'source-over';
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(small, 0, 0, innerWidth, innerHeight);
+}
+
+let pending = false;
+function schedule() { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; draw(); }); } }
+
+let banner = null, bannerTimer = null;
+ipcRenderer.on('banner', (_e, b) => {
+  banner = { text: b.text, until: Date.now() + b.ms };
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(schedule, b.ms + 20);
+  schedule();
+});
+ipcRenderer.on('cfg', (_e, v) => { cfg = v; wantBlur() ? startBlur() : stopBlur(); schedule(); });
+ipcRenderer.on('cursor', (_e, p) => { cur = p; schedule(); });
+addEventListener('resize', resize);
+// screen zoom changed (window moved to a screen with different scaling)
+function watchDpr() {
+  matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener('change', () => { resize(); watchDpr(); }, { once: true });
+}
+watchDpr();
+// report the size this page really has, so the app can fix it if Windows got it wrong
+ipcRenderer.on('measure', () => {
+  resize();
+  ipcRenderer.send('measured', { w: innerWidth, h: innerHeight, dpr: window.devicePixelRatio });
+});
+resize();
+</script>
+</body>
+</html>
